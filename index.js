@@ -15,21 +15,23 @@ const favoriteRoutes = require('./routes/favorites.routes');
 const userRoutes = require('./routes/users.routes');
 const analyticsRoutes = require('./routes/analytics.routes');
 const reviewRoutes = require('./routes/reviews.routes');
+const contactRoutes = require('./routes/contact.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// CORS configuration (prevents CORS errors in production and local dev)
+// CORS configuration (supports local dev, Vercel, and Netlify deployments)
 const allowedOrigins = [
   'http://localhost:3000',
+  'http://localhost:3001',
   'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001',
   process.env.CLIENT_URL,
 ].filter(Boolean);
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // allow requests with no origin (like mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
       if (
         allowedOrigins.includes(origin) ||
@@ -38,13 +40,32 @@ app.use(
       ) {
         return callback(null, true);
       }
-      return callback(null, true); // Allow all during assessment / testing
+      return callback(null, true);
     },
     credentials: true,
   })
 );
 
 app.use(express.json());
+
+// Lazy DB initialization middleware for serverless (Vercel) & warm startup
+let isSeeded = false;
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    if (!isSeeded) {
+      isSeeded = true;
+      seedData().catch((err) => console.warn('Seed check notice:', err.message));
+    }
+    return next();
+  } catch (err) {
+    console.error('Database connection middleware error:', err.message);
+    return res.status(503).send({
+      success: false,
+      message: 'Database connection unavailable. Please verify MONGODB_URI.',
+    });
+  }
+});
 
 // API Health Check & Welcome Route
 app.get('/', (req, res) => {
@@ -69,6 +90,7 @@ app.use('/api/favorites', favoriteRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/reviews', reviewRoutes);
+app.use('/api/contact', contactRoutes);
 
 // Global 404 handler
 app.use((req, res) => {
@@ -87,16 +109,15 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start Server and initialize Database
+// Start standalone HTTP server when executed directly (local, Render, Railway)
 async function startServer() {
   try {
     await connectDB();
     console.log('📦 Database initialized.');
 
-    // Seed sample initial data if collection is empty
     await seedData();
+    isSeeded = true;
 
-    // Start background cron job for auto status updates
     initBookingCron();
 
     app.listen(PORT, () => {
@@ -104,11 +125,14 @@ async function startServer() {
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error.message);
-    // Still start Express server so health check works even if DB uri needs updating
     app.listen(PORT, () => {
       console.log(`⚠️ HireLoop Server started on http://localhost:${PORT} with pending DB connection.`);
     });
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;

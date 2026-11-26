@@ -149,7 +149,7 @@ router.post('/confirm', verifyToken, verifyRenter, async (req, res) => {
 
     return res.send({
       message: 'Payment confirmed successfully!',
-      booking: updatedBooking.value || updatedBooking,
+      booking: updatedBooking?.value || updatedBooking,
       payment: paymentRecord,
     });
   } catch (error) {

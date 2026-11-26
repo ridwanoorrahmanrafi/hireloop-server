@@ -1,8 +1,10 @@
 const cron = require('node-cron');
+const { ObjectId } = require('mongodb');
 const { getDb } = require('../config/db');
+const { sendBookingNotificationEmail } = require('./email');
 
 // Automated Booking Status Update (node-cron) - Optional requirement #3
-// Automatically update booking status to 'completed' when rental end date has passed
+// Automatically update booking status to 'completed' when rental end date has passed and restore stock
 function initBookingCron() {
   console.log('⏰ Initializing automated booking status cron job...');
 
@@ -12,23 +14,46 @@ function initBookingCron() {
       const db = getDb();
       const now = new Date();
 
-      const result = await db.collection('bookings').updateMany(
-        {
+      const overdueBookings = await db
+        .collection('bookings')
+        .find({
           bookingStatus: 'confirmed',
-          endDate: { $lt: now }
-        },
-        {
-          $set: {
-            bookingStatus: 'completed',
-            completedAt: now,
-            autoUpdatedByCron: true,
-          }
-        }
-      );
+          endDate: { $lt: now },
+        })
+        .toArray();
 
-      if (result.modifiedCount > 0) {
-        console.log(`[Cron Job] Automatically marked ${result.modifiedCount} overdue booking(s) as completed.`);
+      if (overdueBookings.length === 0) return;
+
+      for (const booking of overdueBookings) {
+        const shouldRestore =
+          booking.paymentStatus === 'paid' &&
+          !booking.stockRestored &&
+          booking.equipmentId &&
+          ObjectId.isValid(booking.equipmentId);
+
+        await db.collection('bookings').updateOne(
+          { _id: booking._id },
+          {
+            $set: {
+              bookingStatus: 'completed',
+              completedAt: now,
+              autoUpdatedByCron: true,
+              ...(shouldRestore ? { stockRestored: true } : {}),
+            },
+          }
+        );
+
+        if (shouldRestore) {
+          await db.collection('equipment').updateOne(
+            { _id: new ObjectId(booking.equipmentId) },
+            { $inc: { availableQuantity: Math.abs(booking.requiredQuantity || 1) } }
+          );
+        }
+
+        await sendBookingNotificationEmail({ booking });
       }
+
+      console.log(`[Cron Job] Automatically completed ${overdueBookings.length} overdue booking(s).`);
     } catch (error) {
       console.error('[Cron Job Error] Failed to update overdue bookings:', error.message);
     }

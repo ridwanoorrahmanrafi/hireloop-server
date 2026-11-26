@@ -25,7 +25,7 @@ const generateToken = (user) => {
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, image } = req.body;
+    const { name, email, password, image, role } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).send({ message: 'Name, email, and password are required.' });
@@ -51,12 +51,14 @@ router.post('/register', async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
+    const safeRole = role === 'owner' ? 'owner' : 'customer';
+
     const newUser = {
       name,
       email: email.toLowerCase(),
       password: hashedPassword,
       image: image || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
-      role: 'customer',
+      role: safeRole,
       phone: '',
       address: '',
       createdAt: new Date(),
