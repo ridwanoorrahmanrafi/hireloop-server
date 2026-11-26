@@ -121,7 +121,6 @@ router.post('/create-checkout-session', verifyToken, verifyRenter, async (req, r
 
     if (stripeInstance) {
       const session = await stripeInstance.checkout.sessions.create({
-        payment_method_types: ['card'],
         line_items: [
           {
             price_data: {
