@@ -51,9 +51,41 @@ app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 
 app.use(express.json());
 
-// Lazy DB initialization middleware for serverless (Vercel) & warm startup
+// API Health Check & Welcome Route (always reachable even before DB check)
+app.get('/', async (req, res) => {
+  let dbConnected = false;
+  let dbError = null;
+  try {
+    await connectDB();
+    dbConnected = true;
+  } catch (e) {
+    dbError = e.message;
+  }
+  res.send({
+    status: 'online',
+    service: 'HireLoop (Equipment Rental Platform) API Server',
+    version: '1.0.0',
+    dbConnected,
+    ...(dbError ? { dbError } : {}),
+    timestamp: new Date(),
+  });
+});
+
+app.get('/api/health', async (req, res) => {
+  let dbConnected = false;
+  let dbError = null;
+  try {
+    await connectDB();
+    dbConnected = true;
+  } catch (e) {
+    dbError = e.message;
+  }
+  res.send({ status: 'ok', dbConnected, ...(dbError ? { dbError } : {}), uptime: process.uptime() });
+});
+
+// Lazy DB initialization middleware for API data routes
 let isSeeded = false;
-app.use(async (req, res, next) => {
+app.use('/api', async (req, res, next) => {
   try {
     await connectDB();
     if (!isSeeded) {
@@ -65,23 +97,10 @@ app.use(async (req, res, next) => {
     console.error('Database connection middleware error:', err.message);
     return res.status(503).send({
       success: false,
-      message: 'Database connection unavailable. Please verify MONGODB_URI.',
+      message: 'Database connection unavailable. Please verify MONGODB_URI and Atlas Network Access (0.0.0.0/0).',
+      reason: err.message,
     });
   }
-});
-
-// API Health Check & Welcome Route
-app.get('/', (req, res) => {
-  res.send({
-    status: 'online',
-    service: 'HireLoop (Equipment Rental Platform) API Server',
-    version: '1.0.0',
-    timestamp: new Date(),
-  });
-});
-
-app.get('/api/health', (req, res) => {
-  res.send({ status: 'ok', uptime: process.uptime() });
 });
 
 // Route registration
