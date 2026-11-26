@@ -245,7 +245,7 @@ router.patch('/:id', verifyToken, verifyOwner, async (req, res) => {
     }
 
     // If not admin, verify ownership
-    const isAdmin = (req.user.role || '').toLowerCase() === 'admin';
+    const isAdmin = (req.user?.role || req.userProfile?.role || '').toLowerCase() === 'admin';
     if (!isAdmin && item.ownerEmail !== req.user.email.toLowerCase()) {
       return res.status(403).send({ message: 'Forbidden. You can only edit your own equipment.' });
     }
