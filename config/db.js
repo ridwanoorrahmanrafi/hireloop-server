@@ -1,3 +1,10 @@
+const dns = require('dns');
+try {
+  dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+} catch (e) {
+  // Ignore in environments where overriding DNS is restricted
+}
+
 const { MongoClient, ServerApiVersion } = require('mongodb');
 require('dotenv').config();
 
