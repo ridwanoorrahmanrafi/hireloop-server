@@ -4,6 +4,7 @@ const { ObjectId } = require('mongodb');
 const { getDb } = require('../config/db');
 const verifyToken = require('../middlewares/verifyToken');
 const verifyRenter = require('../middlewares/verifyRenter');
+const { sendBookingNotificationEmail } = require('../utils/email');
 
 let stripeInstance = null;
 if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes('placeholder')) {
@@ -142,6 +143,9 @@ router.post('/confirm', verifyToken, verifyRenter, async (req, res) => {
     };
 
     await db.collection('payments').insertOne(paymentRecord);
+
+    // 4. Send Automated Email Notifications (Optional Requirement 4)
+    await sendBookingNotificationEmail({ booking, payment: paymentRecord });
 
     return res.send({
       message: 'Payment confirmed successfully!',
