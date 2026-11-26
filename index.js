@@ -46,6 +46,9 @@ app.use(
   })
 );
 
+// Stripe webhook requires raw body for signature verification before JSON parsing
+app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
+
 app.use(express.json());
 
 // Lazy DB initialization middleware for serverless (Vercel) & warm startup
