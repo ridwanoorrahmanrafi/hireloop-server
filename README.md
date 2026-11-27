@@ -4,7 +4,10 @@
 HireLoop Backend is a high-performance RESTful API powering the Equipment Rental Platform. It connects equipment owners and renters with secure multi-role access control, equipment catalog management with dynamic server-side filtering, automated booking lifecycles, Stripe checkout session management, and comprehensive platform analytics.
 
 ## 🚀 Live API URL
-- Production URL: `https://hireloop-server.vercel.app` (or Render / Railway deployment)
+- Production URL: https://hireloop-server-xi-black.vercel.app
+- Live Client URL: https://hireloop-client-brown.vercel.app
+- Server Repository: https://github.com/ridwanoorrahmanrafi/hireloop-server
+- Client Repository: https://github.com/ridwanoorrahmanrafi/hireloop-client
 - Local URL: `http://localhost:5000`
 
 ## 🔑 Key Features
